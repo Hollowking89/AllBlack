@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASCII Warrior</title>
+<style>
+  :root { --bg:#05070a; --tag:#c98a5a; color-scheme: dark; }
+  html,body { margin:0; height:100%; background:var(--bg); overflow:hidden; }
+  canvas { display:block; width:100%; height:100%; }
+  #t { position:fixed; top:calc(10px + env(safe-area-inset-top,0px)); right:12px;
+       font:11px/1 ui-monospace,Menlo,Consolas,monospace; color:var(--tag); letter-spacing:.04em; }
+  #t::before { content:"● "; font-size:8px; vertical-align:1px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="t">t 00.00s</div>
+<script>
+const cv=document.getElementById('c'), ctx=cv.getContext('2d'), tEl=document.getElementById('t');
+let W,H,DPR,CW,CH,F,X0,Y0;
+function resize(){
+  DPR=Math.min(devicePixelRatio||1,2); W=innerWidth; H=innerHeight;
+  cv.width=W*DPR; cv.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0);
+  CW=Math.max(4,Math.round(W/130)); CH=Math.round(CW*1.6);
+  F=Math.min(H*.84, W*1.7); X0=W*.45; Y0=H*.06;
+  ctx.font=`${CH}px ui-monospace,Menlo,Consolas,monospace`; ctx.textBaseline='top';
+}
+addEventListener('resize',resize); resize();
+
+const RAMP=" .'`:;-+=*xo#%&$8B@";
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const hash=(x,y,t=0)=>{let n=Math.sin(x*127.1+y*311.7+t*74.7)*43758.5453;return n-Math.floor(n);};
+const mk=f=>Array.from({length:12},(_,i)=>f(i/11));
+const GREY =mk(b=>{const l=Math.round(55+200*b);return `rgb(${l},${l},${l+4})`});
+const RED  =mk(b=>`rgb(${Math.round(70+185*b)},${Math.round(8+30*b)},${Math.round(10+28*b)})`);
+const GRASS=mk(b=>{const l=Math.round(40+100*b);return `rgb(${l-10},${l+5},${l-12})`});
+const STAR =mk(b=>{const l=Math.round(90+165*b);return `rgb(${l},${l},${l})`});
+const petals=Array.from({length:60},()=>({x:Math.random(),y:Math.random(),s:.04+Math.random()*.08,p:Math.random()*6}));
+
+// ---------- 3D-ish shading helpers ----------
+const L=[-.55,-.45,.7];
+function lit(nx,ny,nz){
+  const d=Math.max(0,nx*L[0]+ny*L[1]+nz*L[2]);
+  return clamp(.1+.9*d+.18*Math.pow(1-nz,2));
+}
+// capsule (tapered limb): returns brightness or -1
+function cap(u,v,ax,ay,bx,by,ra,rb){
+  const dx=bx-ax, dy=by-ay;
+  const t=clamp(((u-ax)*dx+(v-ay)*dy)/(dx*dx+dy*dy));
+  const cx=ax+dx*t, cy=ay+dy*t, r=ra+(rb-ra)*t;
+  const ex=u-cx, ey=v-cy, d=Math.hypot(ex,ey);
+  if(d>=r) return -1;
+  const nx=ex/r, ny=ey/r;
+  return lit(nx,ny,Math.sqrt(Math.max(0,1-nx*nx-ny*ny)));
+}
+// ellipsoid
+function ell(u,v,cx,cy,rx,ry){
+  const nx=(u-cx)/rx, ny=(v-cy)/ry, q=nx*nx+ny*ny;
+  if(q>=1) return -1;
+  return lit(nx,ny,Math.sqrt(1-q));
+}
+const TP=[[.17,.060],[.21,.068],[.25,.062],[.30,.047],[.34,.040],[.38,.050],[.41,.062]];
+function torsoW(v){
+  if(v<TP[0][0]||v>TP[TP.length-1][0]) return 0;
+  for(let i=0;i<TP.length-1;i++){
+    if(v<=TP[i+1][0]){ const f=(v-TP[i][0])/(TP[i+1][0]-TP[i][0]); return TP[i][1]+(TP[i+1][1]-TP[i][1])*f; }
+  }
+  return 0;
+}
+
+function sample(u,v,t,x,y){
+  const sway=Math.sin(t*1.2)*.003;
+  const metal=(b)=>[GREY, clamp(b*(.78+.22*(.5+.5*Math.sin(v*115)))+(hash(x,y,Math.floor(t*6))-.5)*.14)];
+  let b;
+
+  // ===== sword (held low in the left hand)
+  {
+    const ax=-.085,ay=.40,bx=-.135,by=.968;
+    const dx=bx-ax, dy=by-ay, tt=clamp(((u-ax)*dx+(v-ay)*dy)/(dx*dx+dy*dy));
+    const d=Math.hypot(u-(ax+dx*tt), v-(ay+dy*tt));
+    if(d<.0048) return [GREY,.7+.3*hash(x,y,t)];
+    b=cap(u,v,-.118,.428,-.056,.442,.006,.006); if(b>=0) return metal(b);   // crossguard
+    b=ell(u,v,-.083,.385,.007,.007); if(b>=0) return metal(b);              // pommel
+  }
+
+  // ===== arms
+  b=cap(u,v,-.082,.188,-.097,.300,.016,.013); if(b>=0) return metal(b);    // L upper
+  b=cap(u,v,-.097,.300,-.086,.426,.013,.011); if(b>=0) return metal(b);    // L forearm / gauntlet
+  b=cap(u,v, .082,.188, .117,.296,.016,.013); if(b>=0) return metal(b);    // R upper
+  b=cap(u,v, .117,.296, .074,.388,.013,.011); if(b>=0) return metal(b);    // R forearm (hand on hip)
+
+  // ===== head, helm, wings
+  b=ell(u,v,0,.083,.031,.046); if(b>=0) return metal(b*1.05);
+  for(const s of [-1,1]){
+    b=cap(u,v,s*.026,.062,s*.060,.030,.007,.0035); if(b>=0) return metal(b);
+    b=cap(u,v,s*.060,.030,s*.088,.006,.0035,.0015); if(b>=0) return metal(b);
+    b=cap(u,v,s*.022,.075,s*.070,.055,.005,.002);   if(b>=0) return metal(b);
+  }
+  b=cap(u,v,0,.124,0,.152,.013,.016); if(b>=0) return metal(b*.9);         // neck
+
+  // ===== pauldrons
+  for(const s of [-1,1]){ b=ell(u,v,s*.078,.176,.029,.023); if(b>=0) return metal(b*1.05); }
+
+  // ===== tabard (red cloth hanging in front)
+  if(v>.40 && v<.70){
+    const sw=Math.sin(v*11 - t*2)*.012*(v-.4)*4;
+    const hw=.020+(v-.4)*.012;
+    if(Math.abs(u-sw)<hw && v<.70-.02*Math.abs(Math.sin(u*40+t))){
+      return [RED, clamp(.25+.45*(.5+.5*Math.sin(u*90+v*10-t*2)))];
+    }
+  }
+
+  // ===== torso
+  const w=torsoW(v);
+  if(w>0 && Math.abs(u)<w){
+    const nx=u/w; b=lit(nx,0,Math.sqrt(1-nx*nx));
+    if(v>.22&&v<.28&&Math.abs(u)>.012) b*=1.1;                              // chest plate highlight
+    return metal(b);
+  }
+
+  // ===== skirt plates
+  if(v>=.40&&v<.56){
+    const sw=.062+(v-.40)*.55+Math.sin(v*14-t*1.5)*.003;
+    if(Math.abs(u)<sw){ const nx=u/sw; return metal(lit(nx,0,Math.sqrt(1-nx*nx))); }
+  }
+
+  // ===== legs + boots (left leg slightly forward)
+  b=cap(u,v,-.035,.41,-.050,.62,.027,.021); if(b>=0) return metal(b);
+  b=cap(u,v,-.050,.62,-.055,.915,.021,.012); if(b>=0) return metal(b);
+  b=cap(u,v,-.055,.915,-.095,.957,.013,.010); if(b>=0) return metal(b);
+  b=cap(u,v, .035,.41, .032,.62,.027,.021); if(b>=0) return metal(b);
+  b=cap(u,v, .032,.62, .040,.915,.021,.012); if(b>=0) return metal(b);
+  b=cap(u,v, .040,.915, .078,.955,.013,.010); if(b>=0) return metal(b);
+
+  // ===== long hair streaming in the wind
+  {
+    const k=v-.06;
+    if(k>0&&k<.46){
+      const cx=.03+k*.30+Math.sin(k*16-t*3.2)*.012*(1+k*5);
+      const hw=.034*(1-k/.46)+.003;
+      if(Math.abs(u-cx)<hw){
+        return [RED, clamp(.25+.5*(.5+.5*Math.sin(u*150+v*22-t*3))+(hash(x,y,t)-.5)*.15)];
+      }
+    }
+  }
+
+  // ===== cape (behind the body)
+  if(v>.17&&v<.975){
+    const k=(v-.17)/.8;
+    const rb=.07+.27*Math.pow(k,.9)+.05*Math.sin(k*8-t*2.4)*(.3+k);
+    const lb=-.07-.09*Math.pow(k,.9)-.03*Math.sin(k*7-t*2.2)*k;
+    const hem=.975-.04*Math.abs(Math.sin(u*16+t*.9));
+    if(u<rb&&u>lb&&v<hem){
+      const fold=.5+.5*Math.sin(u*55+v*14-t*2.2+Math.sin(v*6)*2);
+      return [RED, clamp(.18+.5*fold+.15*hash(x,y,Math.floor(t*8)))];
+    }
+  }
+  return null;
+}
+
+function drawBackground(t){
+  for(let i=0;i<110;i++){
+    const sx=hash(i,1)*W, sy=hash(i,2)*H*.7;
+    const b=.3+.7*(.5+.5*Math.sin(t*(1+hash(i,3)*3)+i));
+    ctx.fillStyle=STAR[Math.round(b*11)];
+    ctx.fillText(hash(i,4)>.7?'+':'.', Math.round(sx/CW)*CW, Math.round(sy/CH)*CH);
+  }
+  const gTop=Y0+F*.945;
+  for(let y=gTop;y<H;y+=CH){
+    const depth=(y-gTop)/Math.max(1,H-gTop);
+    for(let x=0;x<W;x+=CW){
+      if(hash(x,y)>.38+depth*.5) continue;
+      const wind=Math.sin(x*.012+t*1.8+depth*2)+Math.sin(x*.031-t*2.7)*.5;
+      const ch=wind>.5?'/':wind<-.5?'\\':'|';
+      ctx.fillStyle=GRASS[Math.round(clamp(.15+.5*depth*hash(x,y,3)+.1*Math.max(0,wind))*11)];
+      ctx.fillText(ch,x,y);
+    }
+  }
+}
+
+function draw(t){
+  ctx.fillStyle='#05070a'; ctx.fillRect(0,0,W,H);
+  drawBackground(t);
+  const yEnd=Y0+F*1.0;
+  for(let y=Math.floor(Y0/CH)*CH;y<yEnd;y+=CH){
+    for(let x=Math.floor((X0-F*.5)/CW)*CW;x<X0+F*.5;x+=CW){
+      const u=(x+CW/2-X0)/F, v=(y+CH/2-Y0)/F;
+      const s=sample(u,v,t,x,y); if(!s) continue;
+      const [pal,b]=s;
+      const idx=Math.min(RAMP.length-1,Math.floor(b*RAMP.length+hash(x,y,t)*.9));
+      const chr=RAMP[idx]; if(chr===' ') continue;
+      ctx.fillStyle=pal[Math.round(clamp(b)*11)];
+      ctx.fillText(chr,x,y);
+    }
+  }
+  for(const p of petals){
+    const px=((p.x+t*p.s*.9+Math.sin(t*.8+p.p)*.03)%1+1)%1;
+    const py=((p.y+t*p.s*.5)%1+1)%1;
+    ctx.fillStyle=RED[8+Math.round(hash(p.p,1,Math.floor(t*4))*3)];
+    ctx.fillText(Math.sin(t*3+p.p)>0?',':'*',Math.round(px*W/CW)*CW,Math.round(py*H/CH)*CH);
+  }
+}
+const start=performance.now();
+(function loop(now){
+  const t=(now-start)/1000; draw(t);
+  tEl.textContent='t '+t.toFixed(2).padStart(5,'0')+'s';
+  requestAnimationFrame(loop);
+})(start);
+</script>
+</body>
+</html>
