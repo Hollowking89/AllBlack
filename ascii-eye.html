@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASCII Eye</title>
+<style>
+  :root { --bg:#000; --fg:#e8e8e8; --tag:#e0708a; color-scheme: dark; }
+  html,body { margin:0; height:100%; background:var(--bg); overflow:hidden; }
+  canvas { display:block; width:100%; height:100%; }
+  #t { position:fixed; top:calc(10px + env(safe-area-inset-top,0px)); right:12px;
+       font:11px/1 ui-monospace,Menlo,Consolas,monospace; color:var(--tag); letter-spacing:.04em; }
+  #t::before { content:"● "; font-size:8px; vertical-align:1px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="t">t 00.00s</div>
+<script>
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const tEl = document.getElementById('t');
+let W, H, DPR;
+function resize(){
+  DPR = Math.min(window.devicePixelRatio||1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W*DPR; cv.height = H*DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+addEventListener('resize', resize); resize();
+
+const RAMP = " .'`^:;-+=*xo#%&$8B@";
+const CW = 7, CH = 11;           // cell size in px
+const rnd = (a,b)=>a+Math.random()*(b-a);
+const lerp = (a,b,t)=>a+(b-a)*t;
+const clamp = (x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const hash = (x,y,t)=>{ let n = Math.sin(x*127.1+y*311.7+t*74.7)*43758.5453; return n-Math.floor(n); };
+
+// eye state
+const eye = { x:W/2, y:H*.4, s:Math.min(W,H)*.34, gx:0, gy:0, tgx:0, tgy:0,
+              open:1, fade:1, tilt:0, ttilt:0 };
+let nextMove = 0, nextBlink = 1.5, blinkT = -1, phase = 'in', phaseT = 0, next = null;
+
+function pickTarget(){
+  const base = Math.min(W,H);
+  const s = base * rnd(.14,.4);
+  return {
+    x: rnd(s*.9, W - s*.9),
+    y: rnd(H*.1 + s*.4, H*.72 - s*.4),
+    s, tilt: rnd(-.35,.35)
+  };
+}
+
+// brightness 0..1 of eye at local coords (u along width, v along height, both in eye units)
+function sample(u, v, t){
+  const a = 1, openness = eye.open;
+  // almond lids: top and bottom curves
+  const k = 1 - u*u;
+  if (k <= -0.18) return -1;
+  const top = .58*openness*Math.pow(Math.max(k,0), .85);
+  const bot = .46*openness*Math.pow(Math.max(k,0), .85);
+  const inLid = (k > 0) && (v < top) && (v > -bot);
+
+  // grainy fringe / lashes just outside lids
+  if (!inLid){
+    const dTop = v - top, dBot = -bot - v;
+    const d = Math.max(dTop, dBot);
+    if (k > -.18 && d < .1 && d > 0){
+      const g = hash(Math.round(u*60), Math.round(v*40), Math.floor(t*6));
+      return g > .72 ? .18 + g*.25 : -1;
+    }
+    return -1;
+  }
+
+  // sclera: grey-white, darker toward corners and lids
+  const edge = Math.min(top - v, v + bot) / (.5*openness + .001);
+  let sh = clamp(Math.pow(k, .7) * (.55 + .45*clamp(edge*2.2)));
+  let b = .28 + .55*sh;
+
+  // iris
+  const ix = u - eye.gx*.42, iy = v - eye.gy*.3;
+  const dist = Math.hypot(ix, iy*1.0);
+  const R = .46, P = .2;
+  if (dist < R){
+    const rim = clamp((dist - P) / (R - P));
+    b = lerp(.04, .55, Math.pow(rim, 2.2));           // black center, glowing grey rim
+    if (dist < P) b = 0;                                // pupil
+    // darken the top (lid shadow)
+    b *= .7 + .3*clamp((top - v)*4);
+  } else if (dist < R + .035){
+    b = .08;                                            // dark limbus ring
+  }
+
+  // catchlights
+  const hl = [[-.1,.16,.06,.05],[.04,.1,.035,.03]];
+  for (const [hx,hy,rx,ry] of hl){
+    const dx = (ix - hx)/rx, dy = (iy - hy)/ry;
+    if (dx*dx + dy*dy < 1) b = 1;
+  }
+  return clamp(b + (hash(Math.round(u*90),Math.round(v*60),Math.floor(t*10))-.5)*.12);
+}
+
+function update(t, dt){
+  // gaze drift
+  if (Math.random() < dt*1.4){ eye.tgx = rnd(-1,1); eye.tgy = rnd(-.8,.8); }
+  eye.gx = lerp(eye.gx, eye.tgx, 1 - Math.pow(.0005, dt));
+  eye.gy = lerp(eye.gy, eye.tgy, 1 - Math.pow(.0005, dt));
+
+  // blink
+  if (blinkT < 0 && t > nextBlink){ blinkT = 0; }
+  if (blinkT >= 0){
+    blinkT += dt;
+    const p = blinkT/.28;
+    eye.open = p < .5 ? 1 - p*2 : p < 1 ? (p-.5)*2 : 1;
+    if (p >= 1){ blinkT = -1; eye.open = 1; nextBlink = t + rnd(1.2,3.4); }
+  }
+
+  // wander: fade out -> jump -> fade in
+  phaseT += dt;
+  if (phase === 'in'){
+    eye.fade = clamp(phaseT/.18);
+    if (phaseT > nextMove){ phase = 'out'; phaseT = 0; }
+  } else {
+    eye.fade = 1 - clamp(phaseT/.14);
+    if (phaseT >= .14){
+      const n = pickTarget();
+      eye.x = n.x; eye.y = n.y; eye.s = n.s; eye.tilt = n.tilt;
+      phase = 'in'; phaseT = 0; nextMove = rnd(.9,2.4);
+    }
+  }
+}
+
+function draw(t){
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0,0,W,H);
+  if (eye.fade <= .01) return;
+  ctx.font = `${CH}px ui-monospace, Menlo, Consolas, monospace`;
+  ctx.textBaseline = 'top';
+  const half = eye.s * 1.05;
+  const x0 = Math.floor((eye.x - half)/CW)*CW, x1 = eye.x + half;
+  const y0 = Math.floor((eye.y - half*.8)/CH)*CH, y1 = eye.y + half*.8;
+  const cs = Math.cos(eye.tilt), sn = Math.sin(eye.tilt);
+  const jitter = eye.fade < 1 ? 1 : 0;
+  for (let y = y0; y < y1; y += CH){
+    for (let x = x0; x < x1; x += CW){
+      const dx = (x + CW/2 - eye.x)/eye.s, dy = -(y + CH/2 - eye.y)/eye.s;
+      const u = dx*cs + dy*sn, v = -dx*sn + dy*cs;
+      const b = sample(u, v, t);
+      if (b < 0) continue;
+      if (jitter && Math.random() > eye.fade) continue;
+      const idx = Math.min(RAMP.length-1, Math.floor(b*RAMP.length + hash(x,y,t)*1.2));
+      const ch = RAMP[idx];
+      if (ch === ' ') continue;
+      const lum = Math.round(70 + 185*b);
+      ctx.fillStyle = `rgb(${lum},${lum},${lum})`;
+      ctx.fillText(ch, x, y);
+    }
+  }
+}
+
+let last = performance.now(), start = last;
+function loop(now){
+  const dt = Math.min(.05, (now-last)/1000); last = now;
+  const t = (now-start)/1000;
+  update(t, dt); draw(t);
+  tEl.textContent = 't ' + t.toFixed(2).padStart(5,'0') + 's';
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
