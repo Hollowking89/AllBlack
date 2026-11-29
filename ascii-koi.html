@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>golden_koi.html</title>
+<style>
+  :root { --bg:#04060a; --card:#0d1117; --line:#252c3a; color-scheme: dark; }
+  html,body { margin:0; height:100%; background:var(--bg); overflow:hidden; }
+  canvas { position:fixed; left:0; top:0; display:block; }
+  #cap { position:fixed; left:0; right:0; bottom:env(safe-area-inset-bottom,0px); display:flex; justify-content:space-between; align-items:center;
+         padding:0 14px; height:24px; border-top:1px solid #151b26; box-sizing:border-box;
+         font:9px/1 ui-monospace,Menlo,Consolas,monospace; color:#5b6579; letter-spacing:.04em; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="cap"><span>golden_koi.html · HTML / ASCII ART</span><span>@ascii.koi</span></div>
+<script>
+const cv=document.getElementById('c'), ctx=cv.getContext('2d');
+const buf=document.createElement('canvas'), b=buf.getContext('2d');
+const sm=document.createElement('canvas'), s=sm.getContext('2d',{willReadFrequently:true});
+
+let W,H,DPR,sceneH,CW,CH,cols,rows,bw,bh;
+const TAU=Math.PI*2;
+const clamp=(x,a=0,c=1)=>Math.max(a,Math.min(c,x));
+const hash=(x,y,t=0)=>{let n=Math.sin(x*127.1+y*311.7+t*74.7)*43758.5453;return n-Math.floor(n);};
+
+function resize(){
+  DPR=Math.min(devicePixelRatio||1,2); W=innerWidth; H=innerHeight;
+  sceneH=H-24-Math.round(H*.03);
+  cv.width=W*DPR; cv.height=sceneH*DPR; cv.style.width=W+'px'; cv.style.height=sceneH+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  CW=clamp(W/150,3.6,9); cols=Math.floor(W/CW); CW=W/cols;
+  CH=CW*1.65; rows=Math.floor(sceneH/CH); CH=sceneH/rows;
+  bw=cols*2; bh=rows*2; buf.width=bw; buf.height=bh; sm.width=cols; sm.height=rows;
+  ctx.font=`${Math.ceil(CH*1.0)}px ui-monospace,Menlo,Consolas,monospace`; ctx.textBaseline='top';
+}
+addEventListener('resize',resize);
+
+// ------------------------------------------------------------ koi
+const N=18;
+const WP=[.5,.82,1,.98,.9,.8,.7,.6,.52,.44,.37,.3,.25,.2,.16,.13,.1,.08];
+const KOI=[
+  {c:[236,206,150], c2:[200,150,80], ph:0.0,  patch:.2},   // pale gold
+  {c:[238,142,50],  c2:[170,80,25],  ph:2.1,  patch:.6},   // orange
+  {c:[214,112,40],  c2:[140,60,20],  ph:4.2,  patch:.5}    // deep orange
+];
+const specks=Array.from({length:70},()=>({x:Math.random(),y:Math.random(),p:Math.random()*6.28,s:.3+Math.random()}));
+const rgb=(c,k,a=1)=>`rgba(${Math.min(255,c[0]*k)|0},${Math.min(255,c[1]*k)|0},${Math.min(255,c[2]*k)|0},${a})`;
+
+function drawKoi(k,t,cx,cy,R,L,Wm,i){
+  const swim=.55;                              // rad/s around the pond
+  const th=t*swim+k.ph;
+  const px=new Float32Array(N), py=new Float32Array(N);
+  for(let j=0;j<N;j++){
+    const a=th-(j*L/(N-1))/R;
+    const wave=Math.sin(t*4.4-j*.5+i)*Wm*.38*(.15+.85*j/N);
+    const rr=R+wave;
+    px[j]=cx+Math.cos(a)*rr; py[j]=cy+Math.sin(a)*rr;
+  }
+  const depth=.5+.5*Math.sin(t*.45+k.ph*1.3);       // koi rise and sink
+  const alpha=.45+.55*depth;
+  b.globalAlpha=alpha;
+  const dir=j=>{const a=Math.max(0,j-1), c=Math.min(N-1,j+1); return Math.atan2(py[a]-py[c],px[a]-px[c]);};
+
+  // tail fin
+  const ta=dir(N-1), tl=L*.2, sp=Wm*(1.1+.5*Math.sin(t*4.4-N*.5+i));
+  const tx=px[N-1], ty=py[N-1], dx=Math.cos(ta+Math.PI), dy=Math.sin(ta+Math.PI), nx=-dy, ny=dx;
+  b.fillStyle=rgb(k.c2,1,.55);
+  b.beginPath(); b.moveTo(tx,ty);
+  b.quadraticCurveTo(tx+dx*tl*.5+nx*sp, ty+dy*tl*.5+ny*sp, tx+dx*tl+nx*sp*.3, ty+dy*tl+ny*sp*.3);
+  b.quadraticCurveTo(tx+dx*tl*.55, ty+dy*tl*.55, tx+dx*tl-nx*sp*.3, ty+dy*tl-ny*sp*.3);
+  b.quadraticCurveTo(tx+dx*tl*.5-nx*sp, ty+dy*tl*.5-ny*sp, tx,ty); b.fill();
+
+  // body, tail -> head
+  for(let j=N-1;j>=0;j--){
+    const w=WP[j]*Wm, a=dir(j);
+    const shade=.65+.35*(1-j/N);
+    b.fillStyle=rgb(k.c,shade);
+    b.beginPath(); b.ellipse(px[j],py[j],w*1.25,w,a,0,TAU); b.fill();
+    // belly highlight / patch
+    if(j>2&&j<N-3&&((j+Math.floor(k.patch*7))%4<2)){
+      b.fillStyle=rgb(k.c2,1,.55);
+      b.beginPath(); b.ellipse(px[j]-Math.sin(a)*w*.25,py[j]+Math.cos(a)*w*.25,w*.9,w*.55,a,0,TAU); b.fill();
+    }
+    b.fillStyle=rgb([255,255,255],1,.12);
+    b.beginPath(); b.ellipse(px[j]-w*.25,py[j]-w*.3,w*.8,w*.35,a,0,TAU); b.fill();
+  }
+  // pectoral fins
+  for(const sd of [-1,1]){
+    const j=3, a=dir(j), fl=Math.sin(t*3+sd+i)*.35;
+    const ax=px[j]+Math.cos(a+sd*1.45)*WP[j]*Wm*1.1, ay=py[j]+Math.sin(a+sd*1.45)*WP[j]*Wm*1.1;
+    b.fillStyle=rgb(k.c2,1.1,.8);
+    b.beginPath(); b.ellipse(ax-Math.cos(a)*Wm*.6,ay-Math.sin(a)*Wm*.6,Wm*.75,Wm*.22,a+sd*(.85+fl),0,TAU); b.fill();
+  }
+  b.globalAlpha=1;
+}
+
+function paint(t){
+  b.fillStyle='rgb(3,5,9)'; b.fillRect(0,0,bw,bh);
+  const cx=bw/2, cy=bh*.47, R=Math.min(bw*.26,bh*.34), L=Math.min(bw*.36,bh*.5), Wm=Math.min(bw,bh)*.052;
+
+  // soft caustic bands
+  b.lineWidth=1;
+  for(let n=0;n<9;n++){
+    const y0=bh*(.12+n*.09);
+    b.strokeStyle=`rgba(110,125,150,${.05+.05*Math.sin(t*.6+n)})`;
+    b.beginPath();
+    for(let x=0;x<=bw;x+=6){ const y=y0+Math.sin(x*.05+t*.9+n*1.7)*2.2+Math.sin(x*.13-t*.5+n)*1.2; x?b.lineTo(x,y):b.moveTo(x,y); }
+    b.stroke();
+  }
+  // drifting specks
+  for(const p of specks){
+    const a=.25+.5*(.5+.5*Math.sin(t*p.s*1.3+p.p));
+    b.fillStyle=`rgba(160,175,200,${a*.7})`;
+    b.fillRect(((p.x+t*.004*p.s)%1)*bw,(p.y+Math.sin(t*.2+p.p)*.01)*bh,1,1);
+  }
+
+  // koi, back ones first (by depth)
+  const order=KOI.map((k,i)=>({k,i,d:Math.sin(t*.45+k.ph*1.3)})).sort((a,c)=>a.d-c.d);
+  for(const {k,i} of order) drawKoi(k,t,cx,cy,R,L,Wm,i);
+
+  // circular vignette
+  const vg=b.createRadialGradient(cx,cy,Math.min(bw,bh)*.34,cx,cy,Math.max(bw*.56,bh*.6));
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(2,3,6,.96)');
+  b.fillStyle=vg; b.fillRect(0,0,bw,bh);
+}
+
+// ------------------------------------------------------------ ascii stipple
+const GL=".,:;'`*+oO";
+function asciiPass(t){
+  s.drawImage(buf,0,0,cols,rows);
+  const d=s.getImageData(0,0,cols,rows).data;
+  ctx.fillStyle='#04060a'; ctx.fillRect(0,0,W,sceneH);
+  ctx.globalAlpha=.16; ctx.drawImage(buf,0,0,W,sceneH); ctx.globalAlpha=1;
+  const ft=Math.floor(t*4);
+  for(let y=0;y<rows;y++){
+    for(let x=0;x<cols;x++){
+      const i=(y*cols+x)*4, r=d[i], g=d[i+1], c=d[i+2];
+      const lum=(.299*r+.587*g+.114*c)/255;
+      if(lum<.045) continue;
+      const h=hash(x,y);
+      if(lum*1.9<h) continue;                         // stochastic stipple
+      const idx=Math.min(GL.length-1,Math.floor(lum*GL.length*1.4*(.6+.8*hash(x,y,ft))));
+      const k=1.5+.5*h;
+      ctx.fillStyle=`rgb(${Math.min(255,r*k)|0},${Math.min(255,g*k)|0},${Math.min(255,c*k)|0})`;
+      ctx.fillText(GL[idx],x*CW,y*CH);
+    }
+  }
+}
+
+// ------------------------------------------------------------ loop
+resize();
+const start=performance.now(); let last=0;
+(function loop(now){
+  requestAnimationFrame(loop);
+  if(now-last<32) return; last=now;
+  const t=(now-start)/1000;
+  paint(t); asciiPass(t);
+})(start);
+</script>
+</body>
+</html>
