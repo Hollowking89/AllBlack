@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>butterfly ascii</title>
+<style>
+:root{--bg:#000;--fg:#7f8aa3;--pink:#ff7f9c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:var(--bg);overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#t{position:fixed;right:18px;top:calc(18px + env(safe-area-inset-top,0px));font:10px ui-monospace,Menlo,Consolas,monospace;color:var(--pink);user-select:none}
+#hud{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));font:10px/1.55 ui-monospace,Menlo,Consolas,monospace;color:var(--fg);opacity:.8;white-space:pre;user-select:none}
+#hud b{font-weight:400;cursor:pointer;padding:2px 0}
+#hud b:hover{color:#fff}
+#bye{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font:12px ui-monospace,monospace;color:var(--fg);background:var(--bg);cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="t">● t 0.00s</div>
+<div id="hud"><span id="st"></span>
+<b data-k="q">q quit</b> · <b data-k="r">r reset</b> · <b data-k=" ">space pause</b> · <b data-k="-">-</b>/<b data-k="+">+</b> zoom · tap = +kupu</div>
+<div id="bye">bye. ketuk atau tekan r untuk mulai lagi.</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),tEl=document.getElementById('t'),stEl=document.getElementById('st'),bye=document.getElementById('bye');
+const FS=9,CW=5.4,CH=9,RAMP=" .'`:,;-~+=i!l|/(1[to8e$Q#@";
+let W,H,DPR,flies=[],dust=[],time=0,paused=false,quit=false,zoom=1,last=0,fps=30,letters=0;
+const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+
+function makeFly(x,y){
+  const z=Math.random();
+  return{z,hx:x??rnd(.25,.75),hy:y??rnd(.28,.72),
+    ax:rnd(.12,.3),ay:rnd(.08,.2),w1:rnd(.16,.38),w2:rnd(.13,.32),p1:rnd(0,6.3),p2:rnd(0,6.3),
+    f:rnd(2.6,4),pf:rnd(0,6.3),hue:rnd(262,300),px:0,py:0,vx:0,tilt:0,seed:Math.random()};
+}
+function init(n=13){
+  DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);
+  flies=Array.from({length:n},()=>makeFly());dust=[];time=0;
+}
+
+const OFF=document.createElement('canvas'),oc=OFF.getContext('2d',{willReadFrequently:true}),SS=3;
+const FORE=new Path2D(),HIND=new Path2D();
+FORE.moveTo(.03,-.06);FORE.bezierCurveTo(.2,-.8,.65,-1.05,1.02,-.92);FORE.bezierCurveTo(1.12,-.6,1.02,-.22,.62,.0);FORE.closePath();
+HIND.moveTo(.03,.0);HIND.bezierCurveTo(.5,-.12,.88,.05,.84,.42);HIND.bezierCurveTo(.8,.8,.42,.86,.22,.6);HIND.bezierCurveTo(.12,.4,.05,.2,.03,.0);HIND.closePath();
+const VF=[[.3,-.72],[.62,-.92],[.92,-.8],[1,-.5],[.86,-.2]],VH=[[.72,.02],[.82,.3],[.62,.64],[.34,.64]];
+const SPOTS=[[.9,-.78,.05],[1.0,-.52,.045],[.93,-.3,.04],[.74,.55,.045],[.5,.72,.04]];
+
+function wingsPath(F,sgn){
+  const cF=Math.max(.1,Math.cos(F)),sF=Math.sin(F);
+  oc.save();oc.transform(sgn*cF,-sF*.45,0,1,0,0);
+  oc.lineJoin='round';
+  oc.fillStyle='#9a9a9a';oc.fill(FORE);oc.fillStyle='#808080';oc.fill(HIND);
+  oc.strokeStyle='#333';oc.lineWidth=.02;oc.beginPath();
+  for(const p of VF){oc.moveTo(.04,-.04);oc.lineTo(p[0]*.97,p[1]*.97)}
+  for(const p of VH){oc.moveTo(.04,.0);oc.lineTo(p[0]*.97,p[1]*.97)}
+  oc.stroke();
+  oc.strokeStyle='#fff';oc.lineWidth=.055;oc.stroke(FORE);oc.stroke(HIND);
+  oc.fillStyle='#fff';
+  for(const s of SPOTS){oc.beginPath();oc.arc(s[0]*.9,s[1]*.9,s[2],0,6.283);oc.fill()}
+  oc.restore();
+}
+
+function drawFly(o,t){
+  const depth=1-o.z;
+  const S=(17+depth*depth*52)*zoom;
+  const F=.35+.75*Math.sin(t*o.f*6.283+o.pf)+.06*Math.sin(t*9+o.seed*9);
+  const alpha=.32+.68*depth,hw=S*1.2,hh=S*1.15;
+  const x0=Math.floor((o.px-hw)/CW),y0=Math.floor((o.py-hh)/CH);
+  const nx=Math.ceil(2*hw/CW)+2,ny=Math.ceil(2*hh/CH)+2;
+  OFF.width=nx*SS;OFF.height=ny*SS;
+  oc.setTransform(SS/CW,0,0,SS/CH,0,0);
+  oc.translate(o.px-x0*CW,o.py-y0*CH);oc.rotate(o.tilt);oc.scale(S,S);
+  wingsPath(F,1);wingsPath(F,-1);
+  oc.fillStyle='#fff';oc.strokeStyle='#fff';oc.lineWidth=.025;
+  oc.beginPath();oc.ellipse(0,.12,.05,.5,0,0,6.283);oc.fill();
+  oc.beginPath();oc.arc(0,-.5,.075,0,6.283);oc.fill();
+  oc.beginPath();oc.moveTo(-.01,-.55);oc.quadraticCurveTo(-.12,-.85,-.33,-.98);
+  oc.moveTo(.01,-.55);oc.quadraticCurveTo(.12,-.85,.33,-.98);oc.stroke();
+  const img=oc.getImageData(0,0,nx*SS,ny*SS).data,w=nx*SS;
+  ctx.shadowBlur=depth>.55?7:0;ctx.shadowColor='rgba(190,120,255,.6)';
+  for(let cy=0;cy<ny;cy++)for(let cx=0;cx<nx;cx++){
+    let s=0;
+    for(let j=0;j<SS;j++)for(let i=0;i<SS;i++)s+=img[((cy*SS+j)*w+cx*SS+i)*4];
+    const l=s/(SS*SS*255);
+    if(l<.08)continue;
+    const ch=RAMP[Math.min(RAMP.length-1,Math.floor(Math.pow(l,.85)*RAMP.length))];
+    if(ch===' ')continue;
+    ctx.fillStyle=`hsla(${o.hue},${40+(1-l)*20}%,${30+l*66}%,${alpha})`;
+    ctx.fillText(ch,(x0+cx)*CW,(y0+cy)*CH);letters++;
+  }
+  ctx.shadowBlur=0;
+}
+
+function update(dt){
+  time+=dt;
+  for(const o of flies){
+    const nx=(o.hx+Math.sin(time*o.w1+o.p1)*o.ax)*W,
+          ny=(o.hy+Math.sin(time*o.w2+o.p2)*o.ay+Math.sin(time*o.f*6.283+o.pf)*.01+Math.sin(time*1.2+o.p1*3)*.01)*H;
+    if(o.px){o.vx=(nx-o.px)/Math.max(dt,.001);}
+    o.px=nx;o.py=ny;
+    o.tilt+=(clamp(o.vx*.0012,-.5,.5)-o.tilt)*.08;
+    if(Math.random()<.07*(1-o.z)+.02)dust.push({x:o.px+rnd(-10,10),y:o.py+rnd(-10,10),l:1,c:Math.random()<.5?'.':'·'});
+  }
+  for(const d of dust)d.l-=dt*.7;
+  dust=dust.filter(d=>d.l>0);
+}
+
+function frame(ts){
+  const dt=Math.min((ts-last)/1000||0,.05);last=ts;
+  if(dt>0)fps+=(1/dt-fps)*.05;
+  if(!paused&&!quit)update(dt);
+  ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  letters=0;
+  ctx.font=FS+'px ui-monospace,Menlo,Consolas,monospace';ctx.textBaseline='top';
+  if(!quit){
+    ctx.fillStyle='#b48fe8';
+    for(const d of dust){ctx.globalAlpha=d.l*.6;ctx.fillText(d.c,d.x,d.y)}
+    ctx.globalAlpha=1;
+    for(const o of [...flies].sort((a,b)=>b.z-a.z))drawFly(o,time);
+  }
+  tEl.textContent='● t '+time.toFixed(2)+'s'+(paused?' · paused':'');
+  stEl.textContent='butterflies '+flies.length+'\nletters '+letters.toLocaleString('en-US')+'\n$ py art.py   running · '+Math.round(fps)+' fps\n';
+  requestAnimationFrame(frame);
+}
+
+function key(k){
+  if(k==='q'){quit=true;bye.style.display='flex'}
+  else if(k==='r'){quit=false;paused=false;bye.style.display='none';zoom=1;init()}
+  else if(k===' '){paused=!paused}
+  else if(k==='+'||k==='='){zoom=Math.min(2.5,zoom*1.15)}
+  else if(k==='-'||k==='_'){zoom=Math.max(.5,zoom/1.15)}
+}
+addEventListener('keydown',e=>{if(e.key===' ')e.preventDefault();key(e.key.toLowerCase())});
+document.getElementById('hud').addEventListener('click',e=>{const k=e.target.dataset.k;if(k)key(k)});
+bye.addEventListener('click',()=>key('r'));
+cv.addEventListener('pointerdown',e=>{if(flies.length<30){const f=makeFly(e.clientX/W,e.clientY/H);f.ax=.06;f.ay=.05;flies.push(f)}});
+addEventListener('resize',()=>init(flies.length||13));
+init();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
