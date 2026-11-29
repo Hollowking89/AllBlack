@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#070811">
+    <title>✦</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            background: #070811;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            min-width: 320px;
+            min-height: 100vh;
+            min-height: 100svh;
+            margin: 0;
+            overflow: hidden;
+            background:
+                radial-gradient(ellipse at 50% 50%, rgba(35, 40, 78, 0.19), transparent 48%),
+                #070811;
+        }
+
+        main {
+            position: relative;
+            display: grid;
+            min-height: 100vh;
+            min-height: 100svh;
+            place-items: center;
+            overflow: hidden;
+            isolation: isolate;
+        }
+
+        main::before {
+            position: absolute;
+            z-index: -1;
+            inset: 0;
+            background-image:
+                radial-gradient(1px 1px at 8% 17%, #fff 98%, transparent),
+                radial-gradient(1px 1px at 17% 72%, #7fa8ff 98%, transparent),
+                radial-gradient(1px 1px at 29% 26%, #fff 98%, transparent),
+                radial-gradient(1px 1px at 43% 83%, #ff9a9a 98%, transparent),
+                radial-gradient(1px 1px at 56% 13%, #fff 98%, transparent),
+                radial-gradient(1px 1px at 69% 77%, #93a8ff 98%, transparent),
+                radial-gradient(1px 1px at 81% 24%, #fff 98%, transparent),
+                radial-gradient(1px 1px at 93% 63%, #ffb1b1 98%, transparent);
+            content: "";
+            opacity: 0.55;
+            animation: starlight 3s ease-in-out infinite alternate;
+        }
+
+        pre {
+            width: 100%;
+            margin: 0;
+            overflow: visible;
+            font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+            font-size: clamp(5px, 1vw, 10px);
+            font-weight: 500;
+            line-height: 1.12;
+            text-align: center;
+            white-space: pre;
+            animation: drift 5s ease-in-out infinite;
+        }
+
+        .red {
+            color: #ff777e;
+            text-shadow: 0 0 8px rgba(255, 74, 91, 0.6);
+        }
+
+        .red-dim {
+            color: #9c3d61;
+        }
+
+        .red-light {
+            color: #ffc0ad;
+            text-shadow: 0 0 5px rgba(255, 166, 142, 0.45);
+        }
+
+        .blue {
+            color: #7abaff;
+            text-shadow: 0 0 8px rgba(66, 144, 255, 0.65);
+        }
+
+        .blue-dim {
+            color: #3d629d;
+        }
+
+        .blue-light {
+            color: #c4e7ff;
+            text-shadow: 0 0 5px rgba(135, 195, 255, 0.5);
+        }
+
+        .purple {
+            color: #d7a8ff;
+            text-shadow: 0 0 8px rgba(183, 105, 255, 0.72), 0 0 24px rgba(136, 66, 227, 0.42);
+        }
+
+        .purple-dim {
+            color: #70429b;
+        }
+
+        .purple-light {
+            color: #eed4ff;
+            text-shadow: 0 0 6px rgba(210, 158, 255, 0.55);
+        }
+
+        .white {
+            color: #fff0ff;
+            text-shadow: 0 0 12px #fff, 0 0 28px #ff8acb;
+        }
+
+        @keyframes drift {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-4px); }
+        }
+
+        @keyframes starlight {
+            from { opacity: 0.3; }
+            to { opacity: 0.8; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <pre id="scene" role="img" aria-label="Dua bulan ASCII merah dan biru bertabrakan lalu meledak"></pre>
+    </main>
+    <script>
+        const scene = document.querySelector("#scene");
+        const glyphs = [" ", ".", ",", ":", ";", "+", "*", "x", "o", "O", "8", "#", "%", "@"];
+        const craters = [
+            [-0.48, -0.5, 0.16],
+            [-0.08, -0.56, 0.1],
+            [0.39, -0.43, 0.17],
+            [0.65, -0.05, 0.11],
+            [-0.39, -0.1, 0.2],
+            [0.07, -0.15, 0.12],
+            [-0.66, 0.28, 0.11],
+            [-0.2, 0.34, 0.16],
+            [0.36, 0.26, 0.2],
+            [0.62, 0.54, 0.12],
+            [-0.03, 0.68, 0.1],
+            [-0.48, 0.64, 0.09],
+            [-0.7, -0.64, 0.065],
+            [0.12, -0.73, 0.055],
+            [0.75, -0.43, 0.06],
+            [-0.76, 0.04, 0.055],
+            [0.12, 0.08, 0.07],
+            [-0.48, 0.39, 0.06],
+            [0.78, 0.35, 0.065],
+            [0.24, 0.71, 0.055],
+            [-0.78, 0.57, 0.05],
+            [0.54, -0.72, 0.045]
+        ];
+        const maria = [
+            [-0.36, -0.3, 0.24, 0.18],
+            [0.18, -0.2, 0.17, 0.24],
+            [0.48, 0.16, 0.2, 0.14],
+            [-0.16, 0.4, 0.31, 0.12],
+            [-0.62, 0.13, 0.12, 0.2]
+        ];
+        const moonColors = {
+            red: { light: "red-light", main: "red", dim: "red-dim" },
+            blue: { light: "blue-light", main: "blue", dim: "blue-dim" },
+            purple: { light: "purple-light", main: "purple", dim: "purple-dim" }
+        };
+        const particles = Array.from({ length: 68 }, (_, index) => {
+            const angle = index * 2.399963229728653;
+            const speed = 0.65 + ((index * 37) % 100) / 100;
+            return {
+                angle,
+                speed,
+                size: index % 7 === 0 ? 2 : 1,
+                color: index % 9 === 0 ? "white" : index % 2 === 0 ? "red" : "blue",
+                glyph: index % 4 === 0 ? "*" : index % 3 === 0 ? "+" : "."
+            };
+        });
+
+        let columns = 100;
+        let rows = 36;
+        let lastFrame = 0;
+
+        function resize() {
+            const fontSize = Math.max(5, Math.min(10, window.innerWidth * 0.01));
+            columns = Math.max(48, Math.min(136, Math.floor(window.innerWidth / (fontSize * 0.61))));
+            rows = Math.max(24, Math.min(52, Math.floor(window.innerHeight / (fontSize * 1.12))));
+        }
+
+        function drawMoon(grid, centerX, centerY, radius, color, lightX) {
+            const radiusX = radius / 0.56;
+            const top = Math.max(0, Math.floor(centerY - radius - 1));
+            const bottom = Math.min(rows - 1, Math.ceil(centerY + radius + 1));
+            const left = Math.max(0, Math.floor(centerX - radiusX - 1));
+            const right = Math.min(columns - 1, Math.ceil(centerX + radiusX + 1));
+
+            const palette = moonColors[color];
+            for (let y = top; y <= bottom; y++) {
+                for (let x = left; x <= right; x++) {
+                    const nx = (x - centerX) / radiusX;
+                    const ny = (y - centerY) / radius;
+                    const distanceSquared = nx * nx + ny * ny;
+                    if (distanceSquared > 1) continue;
+
+                    const nz = Math.sqrt(1 - distanceSquared);
+                    const diffuse = Math.max(0, nx * lightX - ny * 0.34 + nz * 0.78);
+                    const surfaceNoise = Math.sin(nx * 34 + Math.sin(ny * 17)) * 0.035
+                        + Math.sin(ny * 53 - nx * 21) * 0.024
+                        + Math.sin((nx + ny) * 91) * 0.012;
+                    let brightness = 0.11 + diffuse * 0.81 + surfaceNoise;
+                    let mare = 0;
+
+                    for (const [mareX, mareY, mareWidth, mareHeight] of maria) {
+                        const distance = Math.sqrt(((nx - mareX) / mareWidth) ** 2 + ((ny - mareY) / mareHeight) ** 2);
+                        mare = Math.max(mare, Math.max(0, Math.min(1, (1.12 - distance) * 4)));
+                    }
+                    brightness -= mare * 0.11;
+
+                    for (const [craterX, craterY, craterRadius] of craters) {
+                        const craterPosition = Math.hypot(nx - craterX, ny - craterY) / craterRadius;
+                        const rim = Math.exp(-(((craterPosition - 0.8) / 0.12) ** 2));
+                        const basin = Math.max(0, 1 - craterPosition);
+                        const innerShadow = Math.exp(-(((craterPosition - 0.48) / 0.22) ** 2));
+                        const craterLight = Math.max(0, (nx - craterX) * lightX - (ny - craterY) * 0.34);
+                        brightness += rim * (0.13 + craterLight * 0.17) - basin * 0.21 - innerShadow * 0.08;
+                    }
+
+                    const edgeFade = Math.max(0, (Math.sqrt(distanceSquared) - 0.9) * 1.5);
+                    const level = Math.max(0, Math.min(glyphs.length - 1, Math.round((brightness - edgeFade) * (glyphs.length - 1))));
+                    const glyph = glyphs[level];
+                    if (glyph === " ") continue;
+
+                    const shade = level > 10 ? palette.light : level > 6 ? palette.main : palette.dim;
+                    grid[y][x] = { glyph, color: shade };
+                }
+            }
+        }
+
+        function drawParticle(grid, x, y, color, glyph) {
+            const column = Math.round(x);
+            const row = Math.round(y);
+            if (column < 0 || column >= columns || row < 0 || row >= rows) return;
+            grid[row][column] = { glyph, color };
+        }
+
+        function render(timestamp) {
+            if (timestamp - lastFrame < 40) {
+                requestAnimationFrame(render);
+                return;
+            }
+            lastFrame = timestamp;
+
+            const elapsed = timestamp / 1000;
+            const cycle = elapsed % 9.5;
+            const centerX = (columns - 1) / 2;
+            const centerY = (rows - 1) / 2;
+            const radius = Math.max(7, Math.min(14, rows * 0.32));
+            const grid = Array.from({ length: rows }, () => Array(columns).fill(null));
+
+            for (let i = 0; i < 24; i++) {
+                const x = (i * 47 + 13) % columns;
+                const y = (i * 29 + 7) % rows;
+                const twinkle = Math.sin(elapsed * 2 + i * 4.1) > 0.35;
+                if (twinkle) drawParticle(grid, x, y, i % 2 ? "blue-dim" : "red-dim", i % 3 ? "." : "*");
+            }
+
+            if (cycle < 3.45) {
+                const approach = Math.min(1, cycle / 3.45);
+                const eased = approach * approach * (3 - 2 * approach);
+                const gap = Math.max(radius * 0.9, columns * 0.27 * (1 - eased) + radius * 0.78 * eased);
+                drawMoon(grid, centerX - gap, centerY, radius, "red", 0.82);
+                drawMoon(grid, centerX + gap, centerY, radius, "blue", -0.82);
+            } else if (cycle < 6.7) {
+                const blast = cycle - 3.45;
+                const fade = Math.max(0, 1 - blast / 0.5);
+                if (fade > 0.03) {
+                    drawMoon(grid, centerX - radius * 0.66, centerY, radius * fade, "red", 0.82);
+                    drawMoon(grid, centerX + radius * 0.66, centerY, radius * fade, "blue", -0.82);
+                }
+
+                const progress = Math.min(1, blast / 2.8);
+                const reach = 2 + progress * Math.min(columns * 0.42, rows * 1.05);
+                const burst = Math.max(0, 1 - blast / 3.25);
+                for (const particle of particles) {
+                    const distance = reach * particle.speed;
+                    const wobble = Math.sin(elapsed * 8 + particle.angle * 2) * (0.4 + progress);
+                    const x = centerX + Math.cos(particle.angle) * distance + wobble;
+                    const y = centerY + Math.sin(particle.angle) * distance * 0.48;
+                    if (burst > 0.18 || particle.size > 1) {
+                        drawParticle(grid, x, y, particle.color, particle.glyph);
+                    }
+                }
+
+                const flash = Math.max(0, 1 - blast / 0.36);
+                if (flash > 0) {
+                    const flashRadius = Math.round(radius * (0.6 + (1 - flash) * 0.8));
+                    for (let y = -flashRadius; y <= flashRadius; y++) {
+                        for (let x = -flashRadius * 2; x <= flashRadius * 2; x++) {
+                            if (Math.hypot(x / 2, y) < flashRadius * flash) {
+                                drawParticle(grid, centerX + x, centerY + y, "white", "*");
+                            }
+                        }
+                    }
+                }
+            } else {
+                const reveal = Math.min(1, (cycle - 6.7) / 1.3);
+                const easedReveal = reveal * reveal * (3 - 2 * reveal);
+                const purpleRadius = radius * (0.3 + easedReveal * 0.7);
+                drawMoon(grid, centerX, centerY, purpleRadius, "purple", -0.15);
+
+                const dustCount = Math.round((1 - reveal) * 26);
+                for (let i = 0; i < dustCount; i++) {
+                    const particle = particles[i];
+                    const distance = radius * (1.2 + reveal * 1.5) * particle.speed;
+                    const x = centerX + Math.cos(particle.angle) * distance;
+                    const y = centerY + Math.sin(particle.angle) * distance * 0.48;
+                    drawParticle(grid, x, y, "purple-dim", ".");
+                }
+            }
+
+            scene.innerHTML = grid.map((line) => {
+                let output = "";
+                let currentColor = "";
+                let segment = "";
+                for (const cell of line) {
+                    const color = cell ? cell.color : "";
+                    const glyph = cell ? cell.glyph : " ";
+                    if (color !== currentColor) {
+                        if (segment) output += currentColor ? `<span class="${currentColor}">${segment}</span>` : segment;
+                        currentColor = color;
+                        segment = "";
+                    }
+                    segment += glyph;
+                }
+                if (segment) output += currentColor ? `<span class="${currentColor}">${segment}</span>` : segment;
+                return output;
+            }).join("\n");
+
+            requestAnimationFrame(render);
+        }
+
+        window.addEventListener("resize", resize);
+        resize();
+        requestAnimationFrame(render);
+    </script>
+</body>
+</html>
