@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jellyfish ASCII</title>
+<style>:root{color-scheme:dark}html,body{margin:0;height:100%;background:#000}
+body{display:flex;justify-content:center;align-items:center}
+canvas{height:100vh;height:100dvh;max-width:100vw;object-fit:contain;background:#000}</style></head>
+<body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const W=1080,H=1920,CW=10,CH=16,COLS=108,ROWS=110,GY0=140,GH=ROWS*CH,SX0=540,SY0=GY0+GH/2,DUR=20,TAU=Math.PI*2;
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const tc=document.createElement('canvas');tc.width=W;tc.height=GH;const tx=tc.getContext('2d');
+const sm=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)},clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const BLUE=[.2,.58,1],CYAN=[.3,.86,1],GREEN=[.42,1,.55],CLEAR=[.62,.74,.95],FRILL=[.95,.86,.92],MASS=[1,.72,.78];
+const ABS=[1/900,1/2600,1/6000],water=z=>ABS.map(a=>Math.exp(-Math.max(z-1000,0)*a));
+// ---- waktu: gerak tiap ubur-ubur diintegrasi sekali pada jam halus
+const LQ=matchMedia('(pointer:coarse)').matches;const DT=1/120,T0=-14,N=Math.round((DUR+22)/DT);
+const at=(A,t)=>{const f=clamp((t-T0)/DT,0,N-2),i=f|0;return A[i]+(A[i+1]-A[i])*(f-i)};
+function make(o){
+ const r=rng(o.seed),ps=[];let p=o.t0-o.period*Math.ceil((o.t0+14)/o.period);
+ while(p<22){ps.push(p);p+=o.period*(.92+.16*r())}
+ const q=[0,1,2,3,4,5].map(()=>r()*TAU),C=new Float32Array(N),V=new Float32Array(N),RL=new Float32Array(N),X=new Float32Array(N),Y=new Float32Array(N);
+ let k=0;
+ for(let i=0;i<N;i++){const t=T0+i*DT;while(k+1<ps.length&&ps[k+1]<=t)k++;
+  if(t<ps[0])C[i]=0;else{const ph=t-ps[k],gap=(ps[k+1]||ps[k]+10)-ps[k],rel=Math.max(.1,Math.min(1.6,(gap-.45)*.9));
+   C[i]=ph<.45?sm(ph/.45):1-sm((ph-.45)/rel)}
+  let v=0;for(const pp of ps){const ph=t-pp;if(ph>0&&ph<8)v+=(ph/.45)*Math.exp(1-ph/.45)}
+  V[i]=o.step/1.223*v;RL[i]=o.roll0+.07*Math.sin(.21*t+q[0])+.04*Math.sin(.53*t+q[1])}
+ let x=0,y=0;for(let i=0;i<N;i++){x+=-V[i]*Math.sin(RL[i])*DT;y+=(V[i]*Math.cos(RL[i])-6)*DT;X[i]=x;Y[i]=y}
+ const ix=-T0/DT|0,dx=o.X0-X[ix],dy=o.Y0-Y[ix];for(let i=0;i<N;i++){X[i]+=dx;Y[i]+=dy}
+ const tent=[];for(let i=0;i<o.nt;i++)tent.push({th:((r()*32|0)+.5)*TAU/32,L:o.tl[0]+r()*(o.tl[1]-o.tl[0]),ph:r()*TAU,th2:.3+.5*r(),amp:.06+.1*r(),curl:r()*r(),lag:280+160*r()});
+ const oral=[0,1,2,3].map(j=>({th:j*TAU/4+TAU/8+(r()-.5)*.2,L:o.ol*(.8+.35*r()),ph:r()*TAU}));
+ return Object.assign({ps,C,X,Y,RL,q,tent,oral,pm:1.62,np:LQ?20:28,na:LQ?60:90},o)}
+const HERO=make({seed:1,X0:0,Y0:0,Z:1400,R:205,Hb:140,period:2.5,t0:.8,step:120,roll0:.42,nt:26,tl:[650,1300],ol:820,glow:[.25,.7,1],hero:1,alb:.3,lum:1,nt2:0});
+function follow(A){const o=new Float32Array(N);o[0]=A[0];for(let i=1;i<N;i++)o[i]=o[i-1]+DT/1.6*(A[i]-o[i-1]);return o}
+const CX=follow(HERO.X),CY=follow(HERO.Y);
+{let a=0,b=0,n=0;for(let i=0;i<N;i++){const t=T0+i*DT;if(t>=0&&t<=DUR){a+=HERO.X[i]-CX[i];b+=HERO.Y[i]-CY[i];n++}}
+ for(let i=0;i<N;i++){CX[i]+=a/n+120;CY[i]+=b/n-300}}
+const cam=t=>[at(CX,t)+6*Math.sin(.7*t),at(CY,t)+5*Math.sin(.53*t+1),1400+110*sm(t/DUR)];
+const place=(sx,sy,Z)=>({X0:at(CX,0)+(sx-SX0)*Z/1400,Y0:at(CY,0)-(sy-SY0)*Z/1400,Z});
+const back=(s,x,y,Z,o)=>make(Object.assign({seed:s,step:95,alb:.1,np:LQ?16:22,na:LQ?50:70,hero:0},place(x,y,Z),o));
+const JEL=[HERO,
+ back(2,190,1000,3000,{R:150,Hb:125,period:2.2,t0:.4,roll0:.3,nt:12,tl:[350,600],ol:380,glow:BLUE,lum:1.3}),
+ back(3,880,330,4800,{R:200,Hb:110,period:2.6,t0:1.3,roll0:.5,pm:1.5,nt:20,tl:[150,260],ol:150,glow:GREEN,lum:1.4}),
+ back(4,170,380,7000,{R:200,Hb:165,period:2,t0:.2,roll0:.35,nt:8,tl:[400,700],ol:400,glow:BLUE,lum:2})];
+const alarm=t=>sm((t-11.9)/.3)*(1-sm((t-14.2)/1.4));
+// ---- bunga api & salju laut
+const rs=rng(5),SP=[];for(let i=0;i<110;i++){const t0=rs()*DUR;SP.push({t0,off:150+rs()*850,sx:(rs()-.5)*180,sy:(rs()-.5)*180,I:.6+1.8*rs(),tau:.18+.42*rs(),col:rs()<.5?BLUE:CYAN})}
+const NS=700,SN=[];for(let i=0;i<NS;i++)SN.push({x:rs(),y:rs(),z:380+7600*Math.pow(rs(),.8),v:4+10*rs(),ph:rs()*TAU,b:Math.pow(.25+.75*rs(),2),ch:".'`,.:"[i%6]});
+// ---- cahaya: setiap benda berpendar menerangi air & jaringan di sekitarnya
+function gk(s){const k=[];for(let i=-16;i<=16;i++)k.push(Math.exp(-((i*10)/s)**2/2));const z=k.reduce((a,b)=>a+b);return k.map(v=>v/z)}
+const KG=gk(55*1.0);
+function blur(E){const A=new Float32Array(E.length),B=new Float32Array(E.length);
+ for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)for(let ch=0;ch<3;ch++){let s=0;for(let d=-16;d<=16;d++){const cc=c+d;if(cc>=0&&cc<COLS)s+=E[(r*COLS+cc)*3+ch]*KG[d+16]}A[(r*COLS+c)*3+ch]=s}
+ for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)for(let ch=0;ch<3;ch++){let s=0;for(let d=-16;d<=16;d++){const rr=r+d;if(rr>=0&&rr<ROWS)s+=A[(rr*COLS+c)*3+ch]*KG[d+16]*(CW/CH>0?1:1)}B[(r*COLS+c)*3+ch]=s*1.0}
+ return B}
+const n=ROWS*COLS;let E,T,LW,C2,S2,PT,FR,Lf,CAM,PHASE;
+const BL=[4,16,32].map(d=>{const c=document.createElement('canvas');c.width=W/d|0;c.height=GH/d|0;return{c,x:c.getContext('2d')}});
+function dep(ph,x,y,z,m,col,geom,ang,frill){
+ if(ph!==PHASE)return;
+ const s=CAM[2]/Math.max(z,1),sx=SX0+(x-CAM[0])*s,sy=SY0-(y-CAM[1])*s,ci=Math.floor(sx/CW),ri=Math.floor((sy-GY0)/CH);
+ if(ci<0||ci>=COLS||ri<0||ri>=ROWS)return;
+ const id=ri*COLS+ci,cov=geom==0?m*s*s/160:geom==1?m*s/16:m,wt=water(z);let b=0;
+ for(let k=0;k<3;k++){let v=cov*col[k]*wt[k];
+  if(ph===1){const L=Lf[id*3+k];v*=.03+.45*(1-Math.exp(-.06*L/.45))}
+  (ph?T:E)[id*3+k]+=v;b=Math.max(b,v)}
+ if(geom==2)PT[id]+=b;if(frill)FR[id]+=b;
+ if(geom==1&&ang!==undefined){const lw=b*.7,a2=2*ang;LW[id]+=lw;C2[id]+=lw*Math.cos(a2);S2[id]+=lw*Math.sin(a2)}}
+function rot(x,y,z,sp,rl){let a=x*Math.cos(sp)+z*Math.sin(sp),c=-x*Math.sin(sp)+z*Math.cos(sp);return[a*Math.cos(rl)-y*Math.sin(rl),a*Math.sin(rl)+y*Math.cos(rl),c]}
+function wake(J,tau){const rl=at(J.RL,tau),w=[.75*Math.sin(rl),-.75*Math.cos(rl)-.45,0],l=Math.hypot(...w);return w.map(v=>v/l)}
+function strand(ph,J,t,root,Lg,lag,amp,phs,curl,nn,fn){
+ const Q=[];for(let k=0;k<nn;k++){const s=k/(nn-1),tau=t-s*Lg/lag,w=wake(J,tau),sw=amp*Lg*Math.pow(s,1.3);
+  let x=root[0]+at(J.X,tau)+.75*s*Lg*w[0]+sw*Math.sin(TAU*1.2*s-.9*t+phs)+.045*Lg*s*Math.sin(TAU*3.5*s-1.7*t+3*phs),
+      y=root[1]+at(J.Y,tau)+.75*s*Lg*w[1]+.5*sw*Math.sin(TAU*.9*s-.7*t+2*phs),z=J.Z+root[2]+.75*s*Lg*w[2]+sw*Math.cos(s*TAU-.8*t+2*phs);
+  if(curl){const kk=curl*.06*Lg*Math.pow(clamp((s-.7)/.6,0,1),2);x+=kk*Math.cos(TAU*4*s-1.3*t+phs);y+=kk*Math.sin(TAU*4*s-1.3*t+phs)}
+  Q.push([x,y,z,s])}
+ for(let k=0;k<nn;k++){const a=Q[Math.max(0,k-1)],b=Q[Math.min(nn-1,k+1)];fn(Q[k],Math.hypot(b[0]-a[0],b[1]-a[1])/(k==0||k==nn-1?1:2),Math.atan2(b[1]-a[1],b[0]-a[0]),s=>s)}}
+function jelly(ph,J,t){
+ const c=at(J.C,t),sp=.035*t+J.q[2],rl=at(J.RL,t),ctr=[at(J.X,t),at(J.Y,t),J.Z],on=J.lum,R=J.R,pm=J.pm,al=alarm(t)*J.hero;
+ const R3=(x,y,z)=>{const p=rot(x,y,z,sp,rl);return[p[0]+ctr[0],p[1]+ctr[1],p[2]+ctr[2]]};
+ // lonceng
+ for(let i=0;i<J.np;i++){const phi=(i+.5)/J.np*pm,u=phi/pm;
+  for(let j=0;j<J.na;j++){const th=(j+.5)/J.na*TAU;
+   if(u>1-.06*(1-Math.sqrt(Math.abs(Math.cos(16*th)))))continue;
+   const soft=1+.025*Math.sin(2*th+.6*t),rho=R*Math.sin(phi)*soft*(1-.2*c*u*u),y=J.Hb*Math.cos(phi)*(1+.1*c),
+    area=(R*pm/J.np)*(TAU*R*Math.sin(phi)/J.na)*.9+1,P=R3(rho*Math.cos(th),y,rho*Math.sin(th));
+   const stripe=Math.exp(-(Math.sin(8*th)/.16)**2);
+   dep(1,...P,area*J.alb*(.45+1.2*(1-u)**2)*(.85+.4*stripe),CLEAR,0);
+   let lvl=.22*(.7+.6*c);
+   for(const p of J.ps){const w=(t-p)/.8;if(w>-.1&&w<1.4)lvl+=.7*Math.exp(-((u-w)/.12)**2)}
+   if(J.hero)lvl+=al*1.2*Math.exp(-((u-((t-12)*1.2%1))/.2)**2);
+   dep(0,...P,area*lvl*.15*on,J.glow,0)}}
+ // cincin tepi + 8 organ sensor
+ for(let j=0;j<120;j++){const th=j/120*TAU,rr=R*Math.sin(pm*.93)*(1-.2*c*.86),P=R3(rr*Math.cos(th),J.Hb*Math.cos(pm*.93)*(1+.1*c),rr*Math.sin(th));
+  dep(0,...P,TAU*R/120*(.12*(.7+.6*c)+1.5*al)*on,J.glow,1,0)}
+ for(let j=0;j<8;j++){const th=(j*4+.5)*TAU/32,rr=R*Math.sin(pm*.95),P=R3(rr*Math.cos(th),J.Hb*Math.cos(pm*.95),rr*Math.sin(th));dep(0,...P,.35*on,CYAN,2)}
+ if(J.hero)for(let a=.05;a<2.7;a+=.07)for(let b=0;b<TAU;b+=.2){ // lambung & gonad
+  const f=1+.16*Math.abs(Math.sin(4*b))**.6,rr=.4*R*Math.sin(a)*f*(1-.1*c),P=R3(rr*Math.cos(b),J.Hb*(.38+.36*Math.cos(a)),rr*Math.sin(b)),m=2.4*(.4*R)**2/(39*31);
+  dep(1,...P,.3*m,MASS,0);dep(0,...P,m*(.45+.5*c+.3)*(.7+.6*(Math.sin(13*b+9*a)>.6)),[.45,.82,1],0)}
+ // tentakel
+ for(const tn of J.tent){const rr=R*Math.sin(pm*.97)*(1-.2*c),rt=rot(rr*Math.cos(tn.th),J.Hb*Math.cos(pm*.97),rr*Math.sin(tn.th),sp,rl),
+   rootAt=[rt[0],rt[1],rt[2]];const root=[rt[0]-0+0,rt[1],rt[2]];
+  // akar bergerak bersama pusat pada waktu τ: posisi pusat ditambahkan di strand()
+  strand(0,J,t,root,tn.L,tn.lag,tn.amp,tn.ph,tn.curl,J.hero?(LQ?40:70):24,(Q,seg,ang)=>{
+   const s=Q[3],uu=s*tn.L,tis=seg*tn.th2*.5*(1-.5*s)*.45*3;
+   dep(1,Q[0],Q[1],Q[2],tis,CLEAR,1,ang);
+   let g=.1*Math.exp(-uu/1400)+al*.8*Math.exp(-uu/900);
+   for(const p of J.ps){const d=t-p-.4;if(d>0&&d<3)g+=.35*Math.exp(-((uu-d*600)/35)**2)*Math.exp(-uu/900)}
+   dep(0,Q[0],Q[1],Q[2],tis*g*on,J.glow,1,ang)})}
+ // lengan oral: empat tirai berumbai
+ for(const o of J.oral){const rt=rot(.1*R*Math.cos(o.th),.12*J.Hb,.1*R*Math.sin(o.th),sp,rl);
+  strand(0,J,t,rt,o.L,230,.04,o.ph,0,J.hero?(LQ?30:50):20,(Q,seg,ang)=>{
+   const s=Q[3],wid=R*.3*(1-.6*s)+8,psi=o.th+sp+TAU*1.3*s+.3*Math.sin(.8*t+o.th);
+   for(let kk=-1;kk<=1.01;kk+=.4){const crk=R*.1*Math.abs(kk)**1.3*Math.sin(TAU*(12*s+.4*kk)-1.6*t+o.th);
+    const px=Q[0]+kk*wid*Math.cos(psi)+.2*s*o.L*Math.cos(o.th),pz=Q[2]+kk*wid*Math.sin(psi)+crk;
+    dep(1,px,Q[1],pz,.3*seg*wid*2/6,FRILL,0,undefined,1);
+    if(Math.abs(kk)>.6)dep(0,px,Q[1],pz,.03*seg*wid*2/6*(.05+.8*al)*Math.exp(-s*o.L/1200)*on,J.glow,0)}})}
+}
+function frame(t){
+ CAM=cam(t);E=new Float32Array(n*3);T=new Float32Array(n*3);LW=new Float32Array(n);C2=new Float32Array(n);S2=new Float32Array(n);PT=new Float32Array(n);FR=new Float32Array(n);
+ PHASE=0;for(const J of JEL)jelly(0,J,t);
+ for(const s of SP){const a=t-s.t0;if(a>0&&a<s.tau*6){const w=wake(HERO,s.t0);dep(0,at(HERO.X,s.t0)+w[0]*s.off+s.sx,at(HERO.Y,s.t0)+w[1]*s.off+s.sy,1400,s.I*sm(a/.05)*Math.exp(-a/s.tau),s.col,2)}}
+ Lf=blur(E);PHASE=1;for(const J of JEL)jelly(1,J,t);
+ const RAMP="..··::;=+*#%",FRR=".,:;~~=*%%#@",DC=["-","/","|","\\"];
+ const ch=new Array(n).fill(" "),rgb=new Array(n);
+ for(let i=0;i<n;i++){const r=i/COLS|0,c=i%COLS,B=[0,1,2].map(k=>T[i*3+k]+E[i*3+k]),bm=Math.max(...B),lum=1-Math.exp(-1.5*bm);
+  const hh=(Math.sin(c*12.9898+r*78.233+Math.floor(t*8)*37.7)*43758.5453)%1,h=hh-Math.floor(hh);
+  if(!(lum>.06||(lum>.015&&h<lum*9)))continue;
+  let ci=clamp(lum*12|0,0,11),chr=FR[i]/bm>.5?FRR[ci]:RAMP[ci];
+  const lf=LW[i]/bm,coh=Math.hypot(C2[i],S2[i])/Math.max(LW[i],1e-9);
+  if(lf>.45&&coh>.5&&lum>.2){const a=(Math.atan2(S2[i],C2[i])*90/Math.PI+180)%180;chr=DC[((a+22.5)/45|0)%4]}
+  if(PT[i]/bm>.5)chr=lum>.72?"*":lum>.4?"+":".";
+  ch[i]=chr;const k=.1+.95*lum,hot=clamp(lum-.8,0,1)*2.2;
+  rgb[i]=B.map(v=>Math.round(clamp(v/bm*k+hot,0,1)*255))}
+ // salju laut: nyaris tak terlihat sampai terkena cahaya
+ const hw=.55*W*8000/1400;
+ for(const f of SN){const z=f.z,hwz=.55*W*z/1400,hhz=.55*GH*z/1400,rx=(((f.x*2*hwz-CAM[0]+t*0)%(2*hwz))+2*hwz)%(2*hwz)-hwz+4*Math.sin(.4*t+f.ph),
+   ry=(((f.y*2*hhz-f.v*t)%(2*hhz))+2*hhz)%(2*hhz)-hhz,s=CAM[2]/z,sx=SX0+rx*s,sy=SY0-ry*s,ci=Math.floor(sx/CW),ri=Math.floor((sy-GY0)/CH);
+  if(ci<0||ci>=COLS||ri<0||ri>=ROWS||z<760)continue;const id=ri*COLS+ci;if(ch[id]!==" ")continue;
+  const L=Math.max(Lf[id*3],Lf[id*3+1],Lf[id*3+2]),near=Math.exp(-Math.abs(z-1400)/1300),sb=f.b*(.05*Math.exp(-(z-600)/3500)+.5*L*near)*(.65+.35*Math.sin(2.1*t+5*f.ph));
+  if(sb<.012)continue;ch[id]=f.ch;const k=clamp(.12+2.2*sb,0,1);rgb[id]=[.55*.05+.5*Lf[id*3]*near,.65*.05+.5*Lf[id*3+1]*near,.85*.05+.5*Lf[id*3+2]*near].map((v,q)=>Math.round(clamp(v/Math.max(.001,...[.55*.05+.5*Lf[id*3]*near,.65*.05+.5*Lf[id*3+1]*near,.85*.05+.5*Lf[id*3+2]*near])*k*255*water(z)[q],0,255)))}
+ tx.clearRect(0,0,W,GH);tx.font="16px ui-monospace,Menlo,Consolas,'DejaVu Sans Mono',monospace";tx.textBaseline="top";
+ for(let i=0;i<n;i++)if(ch[i]!==" "){tx.fillStyle=`rgb(${rgb[i]})`;tx.fillText(ch[i],(i%COLS)*CW,(i/COLS|0)*CH)}
+ const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,"#030915");g.addColorStop(1,"#000206");
+ ctx.globalCompositeOperation="source-over";ctx.filter="none";ctx.globalAlpha=1;ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ ctx.globalCompositeOperation="lighter";
+ let sr=tc;for(const[k,a]of[[BL[0],.5],[BL[1],.7],[BL[2],.9]]){k.x.clearRect(0,0,k.c.width,k.c.height);k.x.drawImage(sr,0,0,k.c.width,k.c.height);sr=k.c;ctx.globalAlpha=a;ctx.drawImage(k.c,0,GY0,W,GH)}
+ ctx.filter="none";ctx.globalAlpha=1;ctx.drawImage(tc,0,GY0);
+ ctx.globalCompositeOperation="source-over";
+ const v=ctx.createRadialGradient(540,SY0,300,540,SY0,1100);v.addColorStop(0,"rgba(0,0,0,0)");v.addColorStop(1,"rgba(0,0,0,.55)");ctx.fillStyle=v;ctx.fillRect(0,GY0-20,W,GH+40);
+ const depth=843-(at(HERO.Y,t)-at(HERO.Y,0))/1100,beats=HERO.ps.filter(p=>p>=0&&p<=t).length;
+ ctx.font="26px ui-monospace,Menlo,Consolas,monospace";ctx.textBaseline="alphabetic";ctx.fillStyle="#c8cdd7";ctx.fillText("jellyfish.html",36,58);
+ ctx.fillStyle="#788091";ctx.fillText(`depth ${depth.toFixed(2)} m   4.2 °C`,36,92);ctx.fillText(`beats ${String(beats).padStart(3)}`,36,124);
+ const ts=`t ${t.toFixed(2).padStart(5,"0")}s`;ctx.fillText(ts,W-36-ctx.measureText(ts).width,58)}
+const st=performance.now();let last=0;
+const msg=e=>{ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);ctx.fillStyle="#f88";ctx.font="28px monospace";String(e&&e.stack||e).split("\n").slice(0,12).forEach((l,i)=>ctx.fillText(l.slice(0,60),30,80+i*36))};
+(function loop(now){if(now-last>=33){last=now;try{frame(((performance.now()-st)/1000)%DUR)}catch(e){msg(e);return}}requestAnimationFrame(loop)})(0);
+</script></body></html>

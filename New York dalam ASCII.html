@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>New York dalam ASCII</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: dark;
+  --bg:#0d1424; --wall:#3b4a6b; --edge:#7088b8; --lit:#ffd36b; --unlit:#25345a;
+  --star:#fff0b3; --moon:#e9edf7; --statue:#7fe0bd; --statue-d:#3a9a7c; --far:#1c2742; --side:#232f4d; --flame:#ffb347; --statue-d2:#3a9a7c; --c1:#ff6b5e; --c2:#ffd400; --c3:#5aa9ff; --snow:#f2f7ff; --water:#2f5f93; --waterlit:#c9a44a; --text:#e8ecf5; --muted:#93a0bd;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    color-scheme: light;
+    --bg:#f1e9db; --wall:#8a7466; --edge:#4e3b34; --lit:#c4571a; --unlit:#cdbfa8;
+    --star:#b9791b; --moon:#b0652a; --statue:#3aa17f; --statue-d:#1f6650; --far:#d8cab2; --side:#9b8878; --flame:#e0651a; --c1:#c0392b; --c2:#d9a400; --c3:#2e6fb5; --snow:#8fa9c4; --water:#4b7aa6; --waterlit:#b8741f; --text:#2a2220; --muted:#6b5d54;
+  }
+}
+:root[data-theme="light"]{
+  color-scheme: light;
+  --bg:#f1e9db; --wall:#8a7466; --edge:#4e3b34; --lit:#c4571a; --unlit:#cdbfa8;
+  --star:#b9791b; --moon:#b0652a; --statue:#2f8a6b; --c1:#c0392b; --c2:#d9a400; --c3:#2e6fb5; --snow:#8fa9c4; --water:#4b7aa6; --waterlit:#b8741f; --text:#2a2220; --muted:#6b5d54;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'DM Mono',ui-monospace,Menlo,Consolas,monospace;
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4rem;padding:1.5rem .75rem}
+h1{font-family:'Fraunces',Georgia,serif;font-weight:600;font-size:clamp(2rem,6vw,3.4rem);margin:0;letter-spacing:-.01em}
+.wrap{max-width:100%;overflow-x:auto}
+pre{margin:0;font-family:'DM Mono',ui-monospace,Menlo,Consolas,monospace;font-size:clamp(3.4px,1.04vw,12px);line-height:1.08;letter-spacing:0;white-space:pre}
+.w{color:var(--wall)} .e{color:var(--edge)} .l{color:var(--lit)} .u{color:var(--unlit)}
+.s{color:var(--star);font-weight:500;text-shadow:0 0 5px var(--star)} .g{color:var(--statue)} .gd{color:var(--statue-d)} .fr{color:var(--far)} .sd{color:var(--side)} .fl{color:var(--flame);text-shadow:0 0 6px var(--flame)} .c1{color:var(--c1)} .c2{color:var(--c2)} .c3{color:var(--c3)} .sn{color:var(--snow)} .m{color:var(--moon)} .r{color:var(--water)} .rl{color:var(--waterlit)} .q{color:var(--edge)} .a{color:var(--edge)}
+p{margin:0;max-width:62ch;text-align:center;color:var(--muted);font-size:.9rem;line-height:1.6}
+</style>
+</head>
+<body>
+<h1>New York</h1>
+<div class="wrap"><pre id="art" role="img" aria-label="Siluet Manhattan malam hari yang bersalju dalam seni ASCII: Patung Liberty bertorch menyala, Chrysler Building, Empire State Building, One World Trade Center, bintang, dan mobil-mobil di jalan tepi sungai."></pre></div>
+<script>
+(function(){
+  var W=140,H=43,G=33,OFF=34,R1=34,CURB=36,WATER=37;
+  var g=[],y,x,tick=0;
+  for(y=0;y<H;y++){g[y]=[];for(x=0;x<W;x++)g[y][x]=[' ',''];}
+  var seed=11;
+  function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647;}
+  function put(x,y,c,k){if(x>=0&&x<W&&y>=0&&y<H)g[y][x]=[c,k];}
+  var wins=[];
+  function block(x,w,y0,y1,ed,ek,o){
+    o=o||{};
+    for(var yy=y0;yy<y1;yy++){
+      for(var i=0;i<w;i++){
+        var xx=x+i;
+        if(yy===y0){put(xx,yy,(i===0||i===w-1)?' ':'_',ek);continue;}
+        if(i===0){put(xx,yy,ed[0],ek);}
+        else if(i===w-1){put(xx,yy,ed[1],ek);}
+        else if(!o.nowin&&(yy-y0)%2===1&&i%2===1){
+          var on=rnd()<0.5;
+          put(xx,yy,on?'#':'.',on?'l':'u');
+          wins.push([xx,yy]);
+        } else put(xx,yy,' ','b');
+      }
+    }
+    if(o.side){
+      var d=Math.min(3,Math.max(1,Math.round(w/5)));
+      for(var j=1;j<=d;j++){
+        var sx=x+w-1+j;
+        for(var y2=y0-j;y2<y1;y2++)put(sx,y2,y2===y0-j?'_':':','sd');
+      }
+    }
+  }
+  function stack(cx,tiers,spire){
+    var yy=G;
+    for(var t=0;t<tiers.length;t++){
+      var w=tiers[t][0],h=tiers[t][1],ed=tiers[t][2]||['|','|'];
+      block(cx-Math.floor(w/2),w,yy-h,yy,ed,'e',{side:true});
+      yy-=h;
+    }
+    for(var s=0;s<spire;s++)put(cx,yy-1-s,s===spire-1?'!':'|','a');
+  }
+  var far=[[31,6,19],[44,8,22],[60,6,25],[74,7,21],[90,6,24],[104,8,20],[118,6,26],[130,7,22]];
+  far.forEach(function(b){block(b[0],b[1],G-b[2],G,['|','|'],'fr',{nowin:true});});
+  var left=[[0,6,9],[29,5,10]];
+  left.forEach(function(b){block(b[0],b[1],G-b[2],G,['|','|'],'w',{side:true});});
+  var fill=[[0,9,10],[8,8,15],[14,7,12],[28,8,11],[36,8,13],[43,6,10],[56,6,9],[60,8,16],[66,9,11],[74,6,14],[90,10,13],[95,8,9]];
+  fill.forEach(function(b){block(b[0]+OFF,b[1],G-b[2],G,['|','|'],'w',{side:true});});
+  stack(22+OFF,[[14,10],[10,6],[8,3,['/','\\']],[6,3,['/','\\']],[4,2,['/','\\']],[2,2]],5);
+  stack(50+OFF,[[22,6],[14,7],[10,5],[6,4],[4,3]],5);
+  stack(80+OFF,[[10,12],[8,3],[6,3],[4,3],[2,2]],9);
+  /* Patung Liberty */
+  (function(){
+    var C=7,x0=8,y0=G-22;
+    function pad(n){return new Array(n+1).join(' ');}
+    function bar(n){return new Array(n+1).join('=');}
+    function body(w){var n=w-2,t='';for(var i=0;i<n;i++)t+=(n>=5&&(i===2||i===n-3))?'|':':';return pad(C-(w-1)/2)+'/'+t+'\\';}
+    var R=[];
+    R[5]='   \\ \\ | / /'; R[6]='     .---.'; R[7]='     |o o|'; R[8]='      \\_/'; R[9]="   .-'|:|'-.";
+    R[10]=body(7);R[11]=body(9);R[12]=body(9);R[13]=body(11);R[14]=body(11);R[15]=body(13);
+    R[16]=bar(15);
+    for(var q=17;q<=20;q++)R[q]=pad(3)+'|'+(q===18?' . . . . ':'         ').slice(0,7)+'|';
+    R[21]=bar(15);
+    for(var j=0;j<R.length;j++){
+      var row=R[j];if(!row)continue;
+      var lo=row.search(/\S/),hi=row.length-1;
+      for(var i=lo;i<=hi;i++){
+        var ch=row[i],cls=(j>=16)?(i>C?'sd':'e'):(i>C?'gd':'g');
+        if(ch===' '){put(x0+i,y0+j,' ','b');}
+        else put(x0+i,y0+j,ch,cls);
+      }
+    }
+    var tab='[#]';for(var t=0;t<3;t++)put(x0+t,y0+11,tab[t],'g');
+    for(var r=9;r>=5;r--){var ax=11+Math.round((9-r)*5/4);put(x0+ax,y0+r,'/','g');put(x0+ax+1,y0+r,'/','gd');}
+    var tx=x0+16;
+    put(tx,y0,'F','fl');put(tx-1,y0+1,'(','fl');put(tx,y0+1,'|','fl');put(tx+1,y0+1,')','fl');
+    put(tx-1,y0+2,'\\','g');put(tx,y0+2,'|','g');put(tx+1,y0+2,'/','gd');
+    put(tx,y0+3,'|','g');put(tx,y0+4,'|','g');
+  })();
+  for(x=0;x<W;x++){put(x,G,'=','q');put(x,CURB,'=','q');}
+  var moon=['  .--.  ',' /  . \\ ','|  .   |',' \\    / ','  \'--\'  '];
+  moon.forEach(function(row,j){for(var i=0;i<row.length;i++)if(row[i]!==' ')put(88+OFF+i,2+j,row[i],'m');});
+  var sm={};
+  for(y=0;y<G-6;y++)for(x=0;x<W;x++)if(g[y][x][1]===''&&rnd()<0.032)sm[y*W+x]=Math.floor(rnd()*5);
+  var SC=['*','*','+','*','.'],FL=['^','*',','];
+  /* mobil */
+  var cars=[],cc=['c2','c1','c2','c3','c2','c1'];
+  for(var k=0;k<7;k++)cars.push({x:k*22-8,c:cc[k%6]});
+  var CA=' _.--._ ',CB='(o)--(o)';
+  /* salju */
+  var fl=[];
+  for(var f=0;f<130;f++)fl.push({x:rnd()*W,y:rnd()*H,v:0.35+rnd()*0.7,p:rnd()*20});
+
+  function cell(y,x){
+    if(y<=G){
+      var c=g[y][x];
+      if(c[0]==='F')return [FL[(tick+x)%3],'fl'];
+      if(c[1]===''&&sm[y*W+x]!==undefined)return [SC[(Math.floor(tick/3)+sm[y*W+x])%5],'s'];
+      return c;
+    }
+    if(y===CURB)return ['=','q'];
+    if(y<WATER)return [' ',''];
+    var r=y-CURB,src=g[G-r][x];
+    if(src[1]==='l'&&((x*31+r*17)%10)<6)return [':','rl'];
+    if(((x*3+r*5)%7)<3)return ['~','r'];
+    return [' ',''];
+  }
+  var pre=document.getElementById('art');
+  function render(){
+    var cm={},sn={},i;
+    cars.forEach(function(c){
+      var cx=Math.round(c.x);
+      for(i=0;i<8;i++){
+        var xx=cx+i;if(xx<0||xx>=W)continue;
+        if(CA[i]!==' ')cm[R1*W+xx]=[CA[i],c.c];
+        cm[(R1+1)*W+xx]=[CB[i],c.c];
+      }
+    });
+    fl.forEach(function(p){
+      var xx=Math.round(p.x),yy=Math.round(p.y);
+      if(xx>=0&&xx<W&&yy>=0&&yy<H)sn[yy*W+xx]=p.v>0.75?'*':'.';
+    });
+    var out=[];
+    for(var yy=0;yy<H;yy++){
+      var line='',cur=null,buf='';
+      for(var xx=0;xx<W;xx++){
+        var key=yy*W+xx,c=cm[key]||cell(yy,xx);
+        if(sn[key]&&(c[0]===' '||c[1]==='s'))c=[sn[key],'sn'];
+        var k=c[1]==='b'?'':c[1];
+        if(k!==cur){
+          if(buf)line+=cur?'<span class="'+cur+'">'+buf+'</span>':buf;
+          cur=k;buf='';
+        }
+        buf+=c[0];
+      }
+      if(buf)line+=cur?'<span class="'+cur+'">'+buf+'</span>':buf;
+      out.push(line);
+    }
+    pre.innerHTML=out.join('\n');
+  }
+  render();
+  if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+    setInterval(function(){
+      tick++;
+      cars.forEach(function(c){c.x+=1;if(c.x>W)c.x=-8;});
+      fl.forEach(function(p){
+        p.y+=p.v;p.x+=Math.sin((tick+p.p)/5)*0.5;
+        if(p.y>=H){p.y=0;p.x=Math.random()*W;}
+        if(p.x<0)p.x+=W;if(p.x>=W)p.x-=W;
+      });
+      if(tick%4===0){
+        for(var n=0;n<30;n++){
+          var w=wins[Math.floor(Math.random()*wins.length)],c=g[w[1]][w[0]];
+          if(c[1]==='l')g[w[1]][w[0]]=['.','u'];else if(c[1]==='u')g[w[1]][w[0]]=['#','l'];
+        }
+      }
+      render();
+    },250);
+  }
+})();
+</script>
+</body>
+</html>
